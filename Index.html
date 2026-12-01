@@ -1,0 +1,1570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MockFrame — Interactive Mockup Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --ink: #111214;
+      --ink-muted: #5A606A;
+      --sky: #8BBBF2;
+      --sky-soft: #DCEBFB;
+      --cobalt: #1E78D6;
+      --cobalt-hover: #1765B8;
+      --stage-bg: #E8EBEF;
+      --track-bg: #E4E7EC;
+      --border-w: 1.75px;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif;
+      background-color: var(--stage-bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-tech {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+      letter-spacing: -0.015em;
+    }
+
+    .font-code {
+      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    }
+
+    /* Tactile neo-brutalist borders & shadows */
+    .brutal-border {
+      border: 1.75px solid var(--ink);
+    }
+
+    .brutal-btn {
+      border: 1.75px solid var(--ink);
+      box-shadow: 2px 2px 0 var(--ink);
+      transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.15s ease;
+    }
+    .brutal-btn:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 3px 3px 0 var(--ink);
+    }
+    .brutal-btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: 0 0 0 var(--ink);
+    }
+
+    /* Segmented pill track */
+    .pill-track {
+      background-color: var(--track-bg);
+      border-radius: 999px;
+      padding: 3px;
+      display: flex;
+      gap: 2px;
+    }
+
+    .control-chip {
+      border-radius: 999px;
+      border: 1.5px solid transparent;
+      color: #4B525C;
+      background: transparent;
+      transition: all 0.14s ease;
+    }
+    .control-chip:hover {
+      color: var(--ink);
+    }
+    .control-chip.active {
+      background-color: #FFFFFF;
+      color: var(--ink);
+      border-color: var(--ink);
+      box-shadow: 0 1px 0 var(--ink);
+      font-weight: 600;
+    }
+
+    /* Swatch buttons */
+    .swatch-btn {
+      border: 1.75px solid var(--ink);
+      position: relative;
+      transition: transform 0.14s ease;
+    }
+    .swatch-btn:hover {
+      transform: scale(1.06);
+    }
+    .swatch-btn.active {
+      outline: 2.5px solid var(--cobalt);
+      outline-offset: 2px;
+    }
+    .swatch-btn.active::after {
+      content: "✓";
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--ink);
+    }
+    .swatch-btn[data-bg="ink"].active::after,
+    .swatch-btn[data-finish="black"].active::after {
+      color: #FFFFFF;
+    }
+
+    /* Checkerboard for transparent canvas preview */
+    .bg-checkerboard {
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(45deg, #e5e7eb 25%, transparent 25%),
+        linear-gradient(-45deg, #e5e7eb 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e5e7eb 75%),
+        linear-gradient(-45deg, transparent 75%, #e5e7eb 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0px;
+    }
+
+    /* Scrollbars */
+    .studio-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .studio-scroll::-webkit-scrollbar-track { background: transparent; }
+    .studio-scroll::-webkit-scrollbar-thumb { background: #C8CED8; border-radius: 999px; }
+
+    /* Accordion styling */
+    .acc-header {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 13px 16px;
+      background: #FFFFFF;
+      cursor: pointer;
+      transition: background-color 0.15s ease;
+    }
+    .acc-header:hover {
+      background: #F8FAFC;
+    }
+    .acc-chevron {
+      transition: transform 0.2s ease;
+    }
+    .acc-section.collapsed .acc-chevron {
+      transform: rotate(-90deg);
+    }
+    .acc-section.collapsed .acc-body {
+      display: none;
+    }
+
+    /* Mockup Animations */
+    @keyframes mf-float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-9px); }
+    }
+    @keyframes mf-fade-rise {
+      0% { opacity: 0; transform: translateY(22px) scale(0.985); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes mf-pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(17, 18, 20, 0.32); }
+      70% { box-shadow: 0 0 0 9px rgba(17, 18, 20, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(17, 18, 20, 0); }
+    }
+
+    .anim-float { animation: mf-float 4.6s ease-in-out infinite; }
+    .anim-fade-rise { animation: mf-fade-rise 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .anim-hover-lift { transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1); }
+    .anim-hover-lift:hover { transform: translateY(-8px) scale(1.012); }
+    .cue-pulse { animation: mf-pulse-ring 2.2s infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .anim-float, .anim-fade-rise, .cue-pulse { animation: none !important; }
+      .anim-hover-lift:hover { transform: none !important; }
+    }
+
+    /* Phone Shell & Finishes */
+    .phone-shell {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      transition: width 0.28s ease, height 0.28s ease, border-radius 0.22s ease, box-shadow 0.28s ease;
+      user-select: none;
+    }
+    .phone-screen-wrap {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+      contain: layout size paint;
+      background: #F8FAFC;
+    }
+
+    .finish-black {
+      background: linear-gradient(145deg, #27292E 0%, #111214 55%, #1E2025 100%);
+      border: 1.75px solid #393C44;
+    }
+    .finish-silver {
+      background: linear-gradient(145deg, #ECEFF4 0%, #CFD5DF 55%, #E4E8F0 100%);
+      border: 1.75px solid #111214;
+    }
+    .finish-clay {
+      background: linear-gradient(145deg, #F8F7F4 0%, #E7E5DE 100%);
+      border: 1.75px solid #111214;
+    }
+
+    .shadow-none-mf { box-shadow: none; }
+    .shadow-soft-mf { box-shadow: 0 20px 44px -14px rgba(17, 18, 20, 0.26), 0 4px 12px -4px rgba(17, 18, 20, 0.1); }
+    .shadow-elevated-mf { box-shadow: 0 36px 72px -18px rgba(17, 18, 20, 0.38), 0 12px 24px -8px rgba(17, 18, 20, 0.16); }
+
+    /* Mobile Case Study Simulator */
+    .mobile-case-shell {
+      width: 390px;
+      max-width: 100%;
+      border: 2px solid var(--ink);
+      border-radius: 28px;
+      background: #FFFFFF;
+      box-shadow: 4px 4px 0 var(--ink);
+      overflow: hidden;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      accent-color: var(--cobalt);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-white border-b-2 border-[#111214] px-4 lg:px-6 h-16 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3 min-w-0">
+      <!-- Crisp Pixel-Style Frame Logo -->
+      <div class="w-9 h-9 rounded-xl bg-[#8BBBF2] border-2 border-[#111214] shadow-[2px_2px_0_#111214] flex items-center justify-center shrink-0">
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <rect x="4" y="2" width="12" height="16" rx="2.5" fill="#FFFFFF" stroke="#111214" stroke-width="2"/>
+          <rect x="8" y="4.5" width="4" height="1.5" rx="0.75" fill="#111214"/>
+          <rect x="7" y="8.5" width="6" height="5" rx="1" fill="#1E78D6"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="font-bold tracking-tight text-[16px] leading-tight text-[#111214]">MockFrame</div>
+        <div class="text-[11px] text-[#5A606A] truncate">Interactive mockup studio</div>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2.5 shrink-0">
+      <button id="btn-download-png" type="button" class="brutal-btn inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-[#F3F5F8] text-xs font-semibold text-[#111214] cursor-pointer">
+        <i data-lucide="download" class="w-3.5 h-3.5"></i>
+        <span class="hidden sm:inline">Download PNG</span>
+        <span class="sm:hidden">PNG</span>
+      </button>
+      <button id="btn-open-embed" type="button" class="brutal-btn inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#1E78D6] hover:bg-[#1765B8] text-xs font-semibold text-white cursor-pointer">
+        <i data-lucide="code-2" class="w-3.5 h-3.5"></i>
+        <span>Copy embed</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Split Studio -->
+  <main class="flex-1 flex flex-col lg:flex-row min-h-0">
+
+    <!-- Left Control Sidebar -->
+    <aside class="w-full lg:w-[336px] shrink-0 bg-white border-b-2 lg:border-b-0 lg:border-r-2 border-[#111214] lg:h-[calc(100vh-4rem)] lg:overflow-y-auto studio-scroll">
+
+      <!-- Sky Blue Studio Banner -->
+      <div class="bg-[#8BBBF2] border-b-2 border-[#111214] px-4 py-4 flex items-center justify-between gap-2">
+        <div>
+          <div class="font-tech text-[10px] font-bold uppercase tracking-widest text-[#111214]/80">STUDIO CONTROLS</div>
+          <h2 class="font-tech text-[18px] font-bold text-[#111214] leading-tight mt-0.5">Build your frame</h2>
+        </div>
+        <button id="btn-reset-all" type="button" title="Reset all settings" class="brutal-btn w-9 h-9 rounded-full bg-white hover:bg-[#F3F5F8] flex items-center justify-center text-[#111214] cursor-pointer shrink-0">
+          <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- STEP 01: Product source (Open by default) -->
+      <div class="acc-section border-b-2 border-[#111214]" data-acc="source">
+        <button type="button" class="acc-header">
+          <span class="flex items-center gap-2.5">
+            <span class="font-tech text-[11px] font-bold text-[#1E78D6]">01</span>
+            <span class="font-tech text-[13px] font-bold text-[#111214]">Product source</span>
+          </span>
+          <i data-lucide="chevron-down" class="acc-chevron w-4 h-4 text-[#111214]"></i>
+        </button>
+
+        <div class="acc-body px-4 pb-4 space-y-3.5">
+          <!-- Mode Toggle -->
+          <div class="pill-track">
+            <button id="tab-live" type="button" class="control-chip active flex-1 py-1.5 px-3 text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="link-2" class="w-3.5 h-3.5"></i>
+              <span>Live URL</span>
+            </button>
+            <button id="tab-static" type="button" class="control-chip flex-1 py-1.5 px-3 text-xs flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="image" class="w-3.5 h-3.5"></i>
+              <span>Screenshot</span>
+            </button>
+          </div>
+
+          <!-- Live URL Panel -->
+          <div id="panel-live" class="space-y-3">
+            <div>
+              <div class="flex items-center justify-between mb-1.5">
+                <label for="input-live-url" class="text-xs font-semibold text-[#111214]">Prototype URL</label>
+                <span id="source-badge" class="text-[10px] font-medium text-[#5A606A]">Built-in demo</span>
+              </div>
+              <div class="flex gap-2">
+                <input id="input-live-url" type="url" placeholder="https://your-app.com" class="flex-1 min-w-0 text-xs font-tech px-3 py-2 rounded-xl border-[1.75px] border-[#111214] bg-white focus:outline-none focus:ring-2 focus:ring-[#8BBBF2]">
+                <button id="btn-load-url" type="button" class="brutal-btn px-3.5 py-2 rounded-xl bg-[#1E78D6] hover:bg-[#1765B8] text-white text-xs font-semibold shrink-0 cursor-pointer">Load</button>
+              </div>
+              <div class="flex items-center justify-between mt-2">
+                <span id="demo-status-dot" class="inline-flex items-center gap-1.5 text-[11px] text-[#5A606A]">
+                  <span class="w-2 h-2 rounded-full bg-emerald-500 border border-[#111214]"></span>
+                  <span id="demo-status-text">Built-in demo is ready</span>
+                </span>
+                <div class="flex items-center gap-2">
+                  <button id="btn-use-demo" type="button" class="text-[11px] font-semibold text-[#1E78D6] hover:underline cursor-pointer">Demo</button>
+                  <button id="btn-clear-url" type="button" class="text-[11px] font-medium text-[#5A606A] hover:text-[#111214] cursor-pointer">Reset</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Viewport Fit & Preview Scale -->
+            <div class="space-y-2 pt-1">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-semibold text-[#111214]">App viewport fit</span>
+                <span id="viewport-scale-readout" class="font-tech text-[10px] text-[#5A606A]">390px · 75%</span>
+              </div>
+              <div class="pill-track">
+                <button type="button" data-vpw="375" class="vpw-btn control-chip flex-1 py-1 text-[11px] cursor-pointer">375px</button>
+                <button type="button" data-vpw="390" class="vpw-btn control-chip active flex-1 py-1 text-[11px] cursor-pointer">390px</button>
+                <button type="button" data-vpw="430" class="vpw-btn control-chip flex-1 py-1 text-[11px] cursor-pointer">430px</button>
+              </div>
+              <div class="pt-1">
+                <div class="flex items-center justify-between text-xs mb-1">
+                  <span class="font-semibold text-[#111214]">Preview scale</span>
+                  <span id="zoom-pct-label" class="font-tech text-[11px] font-bold text-[#111214]">100%</span>
+                </div>
+                <input id="input-live-zoom" type="range" min="65" max="135" value="100" step="1" class="w-full cursor-pointer">
+              </div>
+            </div>
+
+            <label class="flex items-center gap-2 pt-1 cursor-pointer">
+              <input id="toggle-fallback-link" type="checkbox" checked class="w-4 h-4 accent-[#1E78D6] rounded cursor-pointer">
+              <span class="text-xs font-medium text-[#111214]">Show fallback link</span>
+            </label>
+          </div>
+
+          <!-- Static Screenshot Panel -->
+          <div id="panel-static" class="hidden space-y-3">
+            <label for="input-file" id="drop-zone" class="flex flex-col items-center justify-center gap-1.5 p-4 rounded-2xl border-2 border-dashed border-[#111214] hover:bg-[#DCEBFB]/40 bg-[#F8FAFC] cursor-pointer transition text-center">
+              <i data-lucide="upload-cloud" class="w-5 h-5 text-[#1E78D6]"></i>
+              <span class="text-xs font-semibold text-[#111214]">Upload app screenshot</span>
+              <span class="text-[11px] text-[#5A606A]">PNG, JPG, or WebP (or drop here)</span>
+              <input id="input-file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden">
+            </label>
+
+            <div>
+              <span class="block text-xs font-semibold text-[#111214] mb-1.5">Image fit</span>
+              <div class="pill-track">
+                <button type="button" data-fit="cover" class="fit-btn control-chip active flex-1 py-1 text-[11px] cursor-pointer">Fill</button>
+                <button type="button" data-fit="contain" class="fit-btn control-chip flex-1 py-1 text-[11px] cursor-pointer">Fit</button>
+              </div>
+            </div>
+
+            <div>
+              <span class="block text-xs font-semibold text-[#111214] mb-1.5">PNG export crop</span>
+              <div class="pill-track">
+                <button type="button" data-crop="padded" class="crop-btn control-chip active flex-1 py-1 text-[11px] cursor-pointer">Canvas</button>
+                <button type="button" data-crop="tight" class="crop-btn control-chip flex-1 py-1 text-[11px] cursor-pointer">Mobile-Safe Tight</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 02: Device frame -->
+      <div class="acc-section border-b-2 border-[#111214]" data-acc="device">
+        <button type="button" class="acc-header">
+          <span class="flex items-center gap-2.5">
+            <span class="font-tech text-[11px] font-bold text-[#1E78D6]">02</span>
+            <span class="font-tech text-[13px] font-bold text-[#111214]">Device frame</span>
+          </span>
+          <i data-lucide="chevron-down" class="acc-chevron w-4 h-4 text-[#111214]"></i>
+        </button>
+
+        <div class="acc-body px-4 pb-4 space-y-3.5">
+          <div>
+            <span class="block text-xs font-semibold text-[#111214] mb-1.5">Phone model</span>
+            <div class="pill-track">
+              <button type="button" data-model="iphone" class="model-btn control-chip active flex-1 py-1.5 text-[11px] cursor-pointer">iPhone</button>
+              <button type="button" data-model="android" class="model-btn control-chip flex-1 py-1.5 text-[11px] cursor-pointer">Android</button>
+              <button type="button" data-model="clay" class="model-btn control-chip flex-1 py-1.5 text-[11px] cursor-pointer">Clay</button>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-[#111214] mb-1.5">Frame finish</span>
+            <div class="flex items-center gap-2.5">
+              <button type="button" data-finish="black" title="Matte Black" class="finish-btn swatch-btn active w-7 h-7 rounded-full bg-[#1C1D21] cursor-pointer"></button>
+              <button type="button" data-finish="silver" title="Silver" class="finish-btn swatch-btn w-7 h-7 rounded-full bg-[#D8DEE8] cursor-pointer"></button>
+              <button type="button" data-finish="clay" title="Warm Clay" class="finish-btn swatch-btn w-7 h-7 rounded-full bg-[#F3F1EA] cursor-pointer"></button>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-[#111214] mb-1.5">Orientation</span>
+            <div class="pill-track">
+              <button type="button" data-orient="portrait" class="orient-btn control-chip active flex-1 py-1.5 text-[11px] cursor-pointer">Portrait</button>
+              <button type="button" data-orient="landscape" class="orient-btn control-chip flex-1 py-1.5 text-[11px] cursor-pointer">Wide</button>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-[#111214] mb-1.5">Phone size</span>
+            <div class="pill-track">
+              <button type="button" data-size="compact" class="size-btn control-chip flex-1 py-1.5 text-[11px] cursor-pointer">Compact</button>
+              <button type="button" data-size="standard" class="size-btn control-chip active flex-1 py-1.5 text-[11px] cursor-pointer">Standard</button>
+              <button type="button" data-size="large" class="size-btn control-chip flex-1 py-1.5 text-[11px] cursor-pointer">Large</button>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-[#111214] mb-1.5">Shadow depth</span>
+            <div class="pill-track">
+              <button type="button" data-shadow="none" class="shadow-btn control-chip flex-1 py-1.5 text-[11px] cursor-pointer">Flat</button>
+              <button type="button" data-shadow="soft" class="shadow-btn control-chip active flex-1 py-1.5 text-[11px] cursor-pointer">Soft</button>
+              <button type="button" data-shadow="elevated" class="shadow-btn control-chip flex-1 py-1.5 text-[11px] cursor-pointer">Elevated</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 03: Backdrop -->
+      <div class="acc-section border-b-2 border-[#111214]" data-acc="backdrop">
+        <button type="button" class="acc-header">
+          <span class="flex items-center gap-2.5">
+            <span class="font-tech text-[11px] font-bold text-[#1E78D6]">03</span>
+            <span class="font-tech text-[13px] font-bold text-[#111214]">Backdrop</span>
+          </span>
+          <i data-lucide="chevron-down" class="acc-chevron w-4 h-4 text-[#111214]"></i>
+        </button>
+
+        <div class="acc-body px-4 pb-4 space-y-3.5">
+          <div>
+            <span class="block text-xs font-semibold text-[#111214] mb-2">Canvas color</span>
+            <div class="flex items-center flex-wrap gap-2.5">
+              <button type="button" data-bg="sky" title="Sky Blue" class="bg-btn swatch-btn active w-7 h-7 rounded-full bg-[#8BBBF2] cursor-pointer"></button>
+              <button type="button" data-bg="mist" title="Mist Blue" class="bg-btn swatch-btn w-7 h-7 rounded-full bg-[#DCEBFB] cursor-pointer"></button>
+              <button type="button" data-bg="white" title="Pure White" class="bg-btn swatch-btn w-7 h-7 rounded-full bg-white cursor-pointer"></button>
+              <button type="button" data-bg="ink" title="Midnight Ink" class="bg-btn swatch-btn w-7 h-7 rounded-full bg-[#111214] cursor-pointer"></button>
+              <button type="button" data-bg="paper" title="Warm Paper" class="bg-btn swatch-btn w-7 h-7 rounded-full bg-[#F3F0E8] cursor-pointer"></button>
+              <button type="button" data-bg="transparent" title="Transparent" class="bg-btn swatch-btn w-7 h-7 rounded-full bg-checkerboard cursor-pointer"></button>
+              <label title="Custom Color" class="w-7 h-7 rounded-full border-[1.75px] border-[#111214] overflow-hidden cursor-pointer relative flex items-center justify-center bg-white">
+                <input id="input-custom-bg" type="color" value="#8BBBF2" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">
+                <i data-lucide="pipette" class="w-3.5 h-3.5 text-[#111214]"></i>
+              </label>
+            </div>
+          </div>
+
+          <div>
+            <span class="block text-xs font-semibold text-[#111214] mb-1.5">Outer spacing</span>
+            <div class="pill-track">
+              <button type="button" data-pad="tight" class="pad-btn control-chip flex-1 py-1.5 text-[11px] cursor-pointer">Tight</button>
+              <button type="button" data-pad="card" class="pad-btn control-chip active flex-1 py-1.5 text-[11px] cursor-pointer">Editorial</button>
+            </div>
+          </div>
+
+          <label class="flex items-start gap-2.5 pt-0.5 cursor-pointer">
+            <input id="toggle-mobile-smart" type="checkbox" checked class="w-4 h-4 mt-0.5 accent-[#1E78D6] rounded shrink-0 cursor-pointer">
+            <div>
+              <span class="block text-xs font-semibold text-[#111214]">Mobile-safe auto collapse</span>
+              <span class="block text-[11px] text-[#5A606A] leading-snug">Keeps the phone full readable width on mobile case studies.</span>
+            </div>
+          </label>
+        </div>
+      </div>
+
+      <!-- STEP 04: Motion -->
+      <div class="acc-section border-b-2 border-[#111214]" data-acc="motion">
+        <button type="button" class="acc-header">
+          <span class="flex items-center gap-2.5">
+            <span class="font-tech text-[11px] font-bold text-[#1E78D6]">04</span>
+            <span class="font-tech text-[13px] font-bold text-[#111214]">Motion</span>
+          </span>
+          <i data-lucide="chevron-down" class="acc-chevron w-4 h-4 text-[#111214]"></i>
+        </button>
+
+        <div class="acc-body px-4 pb-5 space-y-3.5">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-[#111214]">Preview animation</span>
+              <button id="btn-replay-anim" type="button" class="text-[11px] font-semibold text-[#1E78D6] hover:underline flex items-center gap-1 cursor-pointer">
+                <i data-lucide="rotate-ccw" class="w-3 h-3"></i>
+                <span>Replay</span>
+              </button>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 p-1 bg-[#E4E7EC] rounded-2xl">
+              <button type="button" data-anim="none" class="anim-btn control-chip py-1.5 text-[11px] cursor-pointer">None</button>
+              <button type="button" data-anim="float" class="anim-btn control-chip active py-1.5 text-[11px] cursor-pointer">Gentle float</button>
+              <button type="button" data-anim="hover" class="anim-btn control-chip py-1.5 text-[11px] cursor-pointer">Hover lift</button>
+              <button type="button" data-anim="fade" class="anim-btn control-chip py-1.5 text-[11px] cursor-pointer">Fade &amp; rise</button>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <label class="flex items-center gap-2 cursor-pointer">
+              <input id="toggle-cue" type="checkbox" checked class="w-4 h-4 accent-[#1E78D6] rounded cursor-pointer">
+              <span class="text-xs font-semibold text-[#111214]">Show "Try it live" pill</span>
+            </label>
+            <div id="cue-text-wrap" class="flex gap-1.5">
+              <input id="input-cue-text" type="text" value="Try it live" maxlength="28" class="flex-1 text-xs px-3 py-1.5 rounded-xl border-[1.5px] border-[#111214] bg-white focus:outline-none">
+              <button id="btn-reset-cue" type="button" class="px-3 py-1.5 rounded-xl border-[1.5px] border-[#111214] bg-[#F3F5F8] hover:bg-[#E4E7EC] text-[11px] font-semibold cursor-pointer">Show</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </aside>
+
+    <!-- Right Preview Stage -->
+    <section class="flex-1 flex flex-col min-w-0 lg:h-[calc(100vh-4rem)] overflow-y-auto studio-scroll">
+
+      <!-- Stage Sub-Toolbar -->
+      <div class="sticky top-0 z-20 bg-white border-b-2 border-[#111214] px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="pill-track w-auto">
+          <button id="view-desktop" type="button" class="control-chip active px-3.5 py-1 text-xs flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="monitor" class="w-3.5 h-3.5"></i>
+            <span>Desktop</span>
+          </button>
+          <button id="view-mobile" type="button" class="control-chip px-3.5 py-1 text-xs flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="smartphone" class="w-3.5 h-3.5"></i>
+            <span>Mobile</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-1.5 text-xs font-medium text-[#111214] cursor-pointer">
+            <input id="toggle-case-context" type="checkbox" checked class="w-4 h-4 accent-[#1E78D6] rounded cursor-pointer">
+            <span>Case study context</span>
+          </label>
+          <span id="viewport-status" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-3 py-1 rounded-full bg-white border-[1.5px] border-[#111214] text-[#111214]">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            Responsive ready
+          </span>
+        </div>
+      </div>
+
+      <!-- Stage Canvas Area -->
+      <div class="flex-1 p-5 sm:p-7 lg:p-10 flex flex-col items-center justify-start">
+
+        <!-- Preview Wrapper -->
+        <div id="preview-wrapper" class="w-full max-w-3xl transition-all duration-300">
+
+          <!-- Optional Case Study Header -->
+          <div id="case-study-top" class="mb-6 px-1">
+            <div class="flex items-center gap-2 font-tech text-[10px] font-bold uppercase tracking-widest text-[#1E78D6] mb-2">
+              <span>CASE STUDY PREVIEW</span>
+              <span class="inline-block w-6 h-[1.5px] bg-[#1E78D6]"></span>
+              <span>INTERACTIVE PROTOTYPE</span>
+            </div>
+            <h1 class="font-tech text-2xl sm:text-[32px] font-bold text-[#111214] leading-[1.15] tracking-tight">
+              Redesigned checkout &amp; daily tracking flow
+            </h1>
+            <p class="text-[13px] text-[#5A606A] mt-2 max-w-xl leading-relaxed">
+              Test the real interaction, not a flat screenshot. Tap, scroll, and explore the prototype in context.
+            </p>
+          </div>
+
+          <!-- The Framed Mockup Stage -->
+          <div id="mockup-canvas" class="relative w-full rounded-[22px] border-2 border-[#111214] flex flex-col items-center justify-center transition-all duration-300 overflow-hidden" style="background: #8BBBF2; padding: 36px 24px;">
+
+            <!-- Visual Studio Callouts (Desktop only, studio guide) -->
+            <div id="callout-left" class="hidden md:inline-flex items-center gap-2 absolute top-24 left-6 z-10 pointer-events-none">
+              <span class="w-6 h-6 rounded-full bg-white border-[1.5px] border-[#111214] font-tech text-[10px] font-bold text-[#1E78D6] flex items-center justify-center">01</span>
+              <span class="font-tech text-[11px] font-semibold text-[#111214]">Live, responsive preview</span>
+            </div>
+
+            <div id="callout-right" class="hidden md:inline-flex items-center gap-2 absolute bottom-7 right-6 z-10 pointer-events-none">
+              <span class="w-6 h-6 rounded-full bg-white border-[1.5px] border-[#111214] font-tech text-[10px] font-bold text-[#1E78D6] flex items-center justify-center">02</span>
+              <span class="font-tech text-[11px] font-semibold text-[#111214]">Mobile-safe scaling</span>
+            </div>
+
+            <!-- Interactive Cue Pill -->
+            <div id="interactive-cue" class="mb-4 z-10 inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#111214] text-white text-xs font-semibold shadow-md cue-pulse transition-opacity duration-300">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              <span id="cue-label-text">Try it live</span>
+            </div>
+
+            <!-- Animated Phone Shell -->
+            <div id="phone-anim-wrap" class="anim-float flex flex-col items-center">
+              <div id="phone-shell" class="phone-shell finish-black shadow-soft-mf" style="width: 316px; height: 656px; border-radius: 46px; padding: 11px;">
+
+                <!-- Top Hardware Detail -->
+                <div id="hardware-island" class="absolute top-[19px] left-1/2 -translate-x-1/2 z-20 bg-black rounded-full transition-all duration-200 flex items-center justify-end pr-2" style="width: 88px; height: 22px;">
+                  <span class="w-2.5 h-2.5 rounded-full bg-[#1A1D24] border border-[#2C313D]"></span>
+                </div>
+
+                <!-- Screen -->
+                <div id="phone-screen-wrap" class="phone-screen-wrap" style="border-radius: 36px;">
+                  <iframe id="live-iframe" title="Interactive Product Prototype" class="absolute top-0 left-0 border-0 bg-white" style="transform-origin: top left;" sandbox="allow-scripts allow-forms allow-popups allow-same-origin"></iframe>
+                  <img id="static-image" alt="Uploaded App Screen" class="hidden w-full h-full object-cover bg-[#111214]">
+                </div>
+
+                <!-- Home Indicator -->
+                <div id="home-indicator" class="absolute bottom-[18px] left-1/2 -translate-x-1/2 z-20 w-28 h-1 rounded-full bg-black/25 pointer-events-none"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Fallback Link & Portfolio-Ready Footer Card -->
+          <div class="mt-4 flex flex-col items-center gap-4">
+            <div id="fallback-bar" class="flex items-center justify-center">
+              <a id="fallback-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#111214] hover:text-[#1E78D6] transition">
+                <span>Open live prototype</span>
+                <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+              </a>
+            </div>
+
+            <div id="case-study-bottom" class="w-full max-w-xl bg-white border-2 border-[#111214] rounded-2xl px-4 py-3 flex items-center gap-3 shadow-[3px_3px_0_#111214]">
+              <div class="w-9 h-9 rounded-xl bg-[#DCEBFB] border-[1.75px] border-[#111214] flex items-center justify-center shrink-0">
+                <i data-lucide="sparkles" class="w-4 h-4 text-[#111214]"></i>
+              </div>
+              <div class="min-w-0">
+                <div class="font-tech text-xs font-bold text-[#111214]">Portfolio-ready by default</div>
+                <div class="text-[11px] text-[#5A606A] leading-snug mt-0.5">Responsive sizing, reduced-motion support, and an accessible fallback are included.</div>
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Embed Code Modal -->
+  <div id="embed-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border-2 border-[#111214] shadow-[6px_6px_0_#111214] w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 bg-[#8BBBF2] border-b-2 border-[#111214] flex items-center justify-between gap-3">
+        <div>
+          <h3 class="font-tech text-sm font-bold text-[#111214]">Copy responsive embed code</h3>
+          <p class="text-xs text-[#111214]/80 mt-0.5">Self-contained HTML &amp; CSS — zero backend, mobile-safe scaling included.</p>
+        </div>
+        <button id="btn-close-modal" type="button" class="w-8 h-8 rounded-full bg-white border-[1.75px] border-[#111214] flex items-center justify-center text-[#111214] hover:bg-[#F3F5F8] cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto studio-scroll space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="px-2.5 py-0.5 rounded-full bg-[#F3F5F8] border border-[#111214] font-semibold text-[#111214]">Squarespace</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#F3F5F8] border border-[#111214] font-semibold text-[#111214]">Webflow</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#F3F5F8] border border-[#111214] font-semibold text-[#111214]">Framer</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-[#F3F5F8] border border-[#111214] font-semibold text-[#111214]">HTML</span>
+          </div>
+          <button id="btn-copy-embed" type="button" class="brutal-btn inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-[#1E78D6] hover:bg-[#1765B8] text-white text-xs font-semibold cursor-pointer">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span id="copy-btn-label">Copy embed code</span>
+          </button>
+        </div>
+
+        <textarea id="embed-code-output" readonly rows="12" class="w-full font-code text-[11px] leading-relaxed p-3.5 rounded-xl bg-[#111214] text-[#E6ECF5] border-2 border-[#111214] focus:outline-none resize-none studio-scroll"></textarea>
+
+        <div class="p-3.5 rounded-xl bg-[#DCEBFB]/60 border-[1.75px] border-[#111214] text-xs text-[#111214] leading-relaxed">
+          <strong>Squarespace tip:</strong> Paste into a <strong>Code Block</strong> (not an Embed Block) so you can drag the bottom handle flush against the mockup with zero extra white space. Click <strong>Save</strong> and view <strong>Preview / Live Site</strong> to interact with the live app.
+        </div>
+
+        <div id="embed-static-warning" class="hidden p-3 rounded-xl bg-amber-50 border-[1.75px] border-[#111214] text-xs text-[#111214] leading-relaxed">
+          <strong>Heads up:</strong> Your uploaded screenshot is embedded directly as a data URI so it works immediately. For faster loads on image-heavy portfolios, you can swap <code>src="data:..."</code> with a hosted image URL.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="pointer-events-none fixed bottom-5 right-5 z-50 opacity-0 translate-y-2 transition-all duration-200 bg-[#111214] text-white border-2 border-[#111214] text-xs font-semibold px-4 py-2.5 rounded-full shadow-[3px_3px_0_#1E78D6] flex items-center gap-2">
+    <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+    <span id="toast-msg">Copied to clipboard</span>
+  </div>
+
+  <script>
+    // Built-in interactive BudgetBird-inspired demo prototype
+    const BUILTIN_DEMO_SRCDOC = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Helvetica Neue", system-ui, sans-serif; }
+  body { margin: 0; background: #FFFFFF; color: #111214; padding: 48px 18px 24px; }
+  .mono { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif; letter-spacing: -0.02em; }
+  .brand-row { display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .brand-icon { width: 26px; height: 26px; border-radius: 7px; background: #8BBBF2; border: 1.75px solid #111214; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 13px; }
+  .brand-name { font-size: 13px; font-weight: 700; }
+  .eyebrow { font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: #64748B; font-weight: 700; }
+  h1 { font-size: 24px; margin: 4px 0 14px; font-weight: 800; letter-spacing: -0.02em; }
+  .hero-card { border: 1.75px solid #111214; border-radius: 16px; overflow: hidden; margin-bottom: 14px; background: #FFF; }
+  .hero-top { background: #8BBBF2; border-bottom: 1.75px solid #111214; padding: 8px 14px; display: flex; justify-content: space-between; font-size: 11px; font-weight: 700; }
+  .hero-body { padding: 14px; }
+  .balance { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; margin: 0 0 10px; }
+  .bar-bg { height: 8px; background: #E5E7EB; border: 1.5px solid #111214; border-radius: 99px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #1E78D6; transition: width 0.3s ease; }
+  .pill-group { display: flex; gap: 8px; margin-bottom: 14px; }
+  .pill { flex: 1; padding: 8px 0; border-radius: 999px; border: 1.75px solid #111214; background: #FFF; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .pill.active { background: #DCEBFB; color: #111214; }
+  .list-card { border: 1.75px solid #111214; border-radius: 16px; padding: 6px 14px; margin-bottom: 14px; background: #FFF; }
+  .item { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #E5E7EB; }
+  .item:last-child { border-bottom: 0; }
+  .item-title { font-size: 13px; font-weight: 700; }
+  .item-sub { font-size: 11px; color: #64748B; margin-top: 2px; }
+  .amt { font-size: 13px; font-weight: 700; }
+  .btn-add { width: 100%; padding: 12px; border: 1.75px solid #111214; border-radius: 999px; background: #1E78D6; color: #FFF; font-size: 13px; font-weight: 700; cursor: pointer; box-shadow: 2px 2px 0 #111214; }
+  .btn-add:active { transform: translate(1px,1px); box-shadow: none; }
+</style>
+</head>
+<body>
+  <div class="brand-row">
+    <div class="brand-icon">B</div>
+    <span class="brand-name mono">BudgetBird</span>
+  </div>
+  <div class="eyebrow mono">NOVEMBER OVERVIEW</div>
+  <h1 class="mono">Monthly pulse</h1>
+
+  <div class="hero-card">
+    <div class="hero-top"><span>Safe to spend</span><span id="pct" class="mono">68%</span></div>
+    <div class="hero-body">
+      <div id="bal" class="balance mono">$1,420</div>
+      <div class="bar-bg"><div id="bar" class="bar-fill" style="width:68%"></div></div>
+    </div>
+  </div>
+
+  <div class="pill-group">
+    <button class="pill active" onclick="filterList('all', this)">All</button>
+    <button class="pill" onclick="filterList('coffee', this)">Dining</button>
+    <button class="pill" onclick="filterList('transit', this)">Transit</button>
+  </div>
+
+  <div class="list-card" id="tx-list"></div>
+  <button class="btn-add" onclick="addSample()">+ Log $12 coffee expense</button>
+
+  <script>
+    let balance = 1420;
+    const budget = 2100;
+    let currentFilter = 'all';
+    const items = [
+      { title: 'Cortado & croissant', sub: 'Today · Dining', amt: 9, cat: 'coffee' },
+      { title: 'Metro express pass', sub: 'Yesterday · Transit', amt: 34, cat: 'transit' },
+      { title: 'Bistro lunch', sub: 'Mon · Dining', amt: 22, cat: 'coffee' },
+      { title: 'Evening commute', sub: 'Sun · Transit', amt: 6, cat: 'transit' }
+    ];
+    function render() {
+      const list = document.getElementById('tx-list');
+      const filtered = currentFilter === 'all' ? items : items.filter(i => i.cat === currentFilter);
+      list.innerHTML = filtered.map(i =>
+        '<div class="item"><div><div class="item-title">' + i.title + '</div><div class="item-sub">' + i.sub + '</div></div><div class="amt mono">-$' + i.amt + '</div></div>'
+      ).join('');
+      const pct = Math.max(4, Math.min(100, Math.round((balance / budget) * 100)));
+      document.getElementById('bal').textContent = '$' + balance.toLocaleString();
+      document.getElementById('pct').textContent = pct + '%';
+      document.getElementById('bar').style.width = pct + '%';
+    }
+    function filterList(cat, btn) {
+      currentFilter = cat;
+      document.querySelectorAll('.pill').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      render();
+    }
+    function addSample() {
+      balance = Math.max(0, balance - 12);
+      items.unshift({ title: 'Specialty pour-over', sub: 'Just now · Dining', amt: 12, cat: 'coffee' });
+      render();
+    }
+    render();
+  <\/script>
+</body>
+</html>`;
+
+    function createSampleStaticDataUri() {
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="750" height="1624" viewBox="0 0 750 1624">
+        <rect width="750" height="1624" fill="#FFFFFF"/>
+        <text x="54" y="155" font-family="monospace" font-size="24" font-weight="700" fill="#1E78D6" letter-spacing="3">CASE STUDY SCREEN</text>
+        <text x="54" y="226" font-family="monospace" font-size="56" font-weight="700" fill="#111214">Monthly Pulse</text>
+        <rect x="54" y="280" width="642" height="310" rx="34" fill="#8BBBF2" stroke="#111214" stroke-width="5"/>
+        <text x="96" y="362" font-family="sans-serif" font-size="28" font-weight="700" fill="#111214">Safe to spend</text>
+        <text x="96" y="454" font-family="monospace" font-size="72" font-weight="800" fill="#111214">$1,420</text>
+        <rect x="96" y="498" width="550" height="26" rx="13" fill="#FFFFFF" stroke="#111214" stroke-width="4"/>
+        <rect x="96" y="498" width="374" height="26" rx="13" fill="#1E78D6"/>
+        <rect x="54" y="640" width="642" height="200" rx="30" fill="#FFFFFF" stroke="#111214" stroke-width="4"/>
+        <text x="96" y="718" font-family="sans-serif" font-size="30" font-weight="700" fill="#111214">Cortado &amp; croissant</text>
+        <text x="96" y="768" font-family="sans-serif" font-size="24" fill="#5A606A">Today · Dining</text>
+        <text x="592" y="724" font-family="monospace" font-size="30" font-weight="700" fill="#111214">-$9</text>
+        <rect x="54" y="880" width="642" height="200" rx="30" fill="#FFFFFF" stroke="#111214" stroke-width="4"/>
+        <text x="96" y="958" font-family="sans-serif" font-size="30" font-weight="700" fill="#111214">Metro express pass</text>
+        <text x="96" y="1008" font-family="sans-serif" font-size="24" fill="#5A606A">Yesterday · Transit</text>
+        <text x="576" y="964" font-family="monospace" font-size="30" font-weight="700" fill="#111214">-$34</text>
+        <rect x="54" y="1390" width="642" height="114" rx="57" fill="#1E78D6" stroke="#111214" stroke-width="5"/>
+        <text x="200" y="1460" font-family="sans-serif" font-size="32" font-weight="700" fill="#FFFFFF">+ Log $12 coffee expense</text>
+      </svg>`;
+      return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+    }
+
+    const BG_PRESETS = {
+      sky: { css: '#8BBBF2', isChecker: false, canvasFill: '#8BBBF2', darkText: true },
+      mist: { css: '#DCEBFB', isChecker: false, canvasFill: '#DCEBFB', darkText: true },
+      white: { css: '#FFFFFF', isChecker: false, canvasFill: '#FFFFFF', darkText: true },
+      ink: { css: '#111214', isChecker: false, canvasFill: '#111214', darkText: false },
+      paper: { css: '#F3F0E8', isChecker: false, canvasFill: '#F3F0E8', darkText: true },
+      transparent: { css: 'transparent', isChecker: true, canvasFill: null, darkText: true }
+    };
+
+    const DEFAULT_STATE = {
+      sourceMode: 'live',
+      liveUrl: '',
+      logicalViewportW: 390,
+      liveZoom: 100,
+      staticDataUrl: createSampleStaticDataUri(),
+      hasCustomUpload: false,
+      imageFit: 'cover',
+      pngCrop: 'padded',
+      model: 'iphone',
+      finish: 'black',
+      orientation: 'portrait',
+      phoneSize: 'standard',
+      shadow: 'soft',
+      bgKey: 'sky',
+      customBg: '#8BBBF2',
+      outerPadding: 'card',
+      mobileSmart: true,
+      animation: 'float',
+      showCue: true,
+      cueText: 'Try it live',
+      cueDismissed: false,
+      showFallbackLink: true,
+      previewViewport: 'desktop',
+      showCaseContext: true
+    };
+
+    const state = { ...DEFAULT_STATE };
+
+    const els = {
+      tabLive: document.getElementById('tab-live'),
+      tabStatic: document.getElementById('tab-static'),
+      panelLive: document.getElementById('panel-live'),
+      panelStatic: document.getElementById('panel-static'),
+      sourceBadge: document.getElementById('source-badge'),
+      demoStatusText: document.getElementById('demo-status-text'),
+      inputLiveUrl: document.getElementById('input-live-url'),
+      btnLoadUrl: document.getElementById('btn-load-url'),
+      btnUseDemo: document.getElementById('btn-use-demo'),
+      btnClearUrl: document.getElementById('btn-clear-url'),
+      btnResetAll: document.getElementById('btn-reset-all'),
+      toggleFallbackLink: document.getElementById('toggle-fallback-link'),
+      viewportScaleReadout: document.getElementById('viewport-scale-readout'),
+      inputLiveZoom: document.getElementById('input-live-zoom'),
+      zoomPctLabel: document.getElementById('zoom-pct-label'),
+      inputFile: document.getElementById('input-file'),
+      dropZone: document.getElementById('drop-zone'),
+      inputCustomBg: document.getElementById('input-custom-bg'),
+      toggleMobileSmart: document.getElementById('toggle-mobile-smart'),
+      btnReplayAnim: document.getElementById('btn-replay-anim'),
+      toggleCue: document.getElementById('toggle-cue'),
+      cueTextWrap: document.getElementById('cue-text-wrap'),
+      inputCueText: document.getElementById('input-cue-text'),
+      btnResetCue: document.getElementById('btn-reset-cue'),
+      viewDesktop: document.getElementById('view-desktop'),
+      viewMobile: document.getElementById('view-mobile'),
+      toggleCaseContext: document.getElementById('toggle-case-context'),
+      viewportStatus: document.getElementById('viewport-status'),
+      previewWrapper: document.getElementById('preview-wrapper'),
+      caseStudyTop: document.getElementById('case-study-top'),
+      caseStudyBottom: document.getElementById('case-study-bottom'),
+      mockupCanvas: document.getElementById('mockup-canvas'),
+      calloutLeft: document.getElementById('callout-left'),
+      calloutRight: document.getElementById('callout-right'),
+      interactiveCue: document.getElementById('interactive-cue'),
+      cueLabelText: document.getElementById('cue-label-text'),
+      phoneAnimWrap: document.getElementById('phone-anim-wrap'),
+      phoneShell: document.getElementById('phone-shell'),
+      hardwareIsland: document.getElementById('hardware-island'),
+      phoneScreenWrap: document.getElementById('phone-screen-wrap'),
+      liveIframe: document.getElementById('live-iframe'),
+      staticImage: document.getElementById('static-image'),
+      homeIndicator: document.getElementById('home-indicator'),
+      fallbackBar: document.getElementById('fallback-bar'),
+      fallbackLink: document.getElementById('fallback-link'),
+      btnOpenEmbed: document.getElementById('btn-open-embed'),
+      btnDownloadPng: document.getElementById('btn-download-png'),
+      embedModal: document.getElementById('embed-modal'),
+      btnCloseModal: document.getElementById('btn-close-modal'),
+      embedCodeOutput: document.getElementById('embed-code-output'),
+      btnCopyEmbed: document.getElementById('btn-copy-embed'),
+      copyBtnLabel: document.getElementById('copy-btn-label'),
+      embedStaticWarning: document.getElementById('embed-static-warning'),
+      toast: document.getElementById('toast'),
+      toastMsg: document.getElementById('toast-msg')
+    };
+
+    let toastTimer = null;
+    function showToast(msg) {
+      els.toastMsg.textContent = msg;
+      els.toast.classList.remove('opacity-0', 'translate-y-2');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        els.toast.classList.add('opacity-0', 'translate-y-2');
+      }, 2400);
+    }
+
+    function normalizeUrl(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return '';
+      if (/^https?:\/\//i.test(trimmed)) return trimmed;
+      return 'https://' + trimmed;
+    }
+
+    function getActiveBg() {
+      if (state.bgKey === 'custom') {
+        return { css: state.customBg, isChecker: false, canvasFill: state.customBg, darkText: true };
+      }
+      return BG_PRESETS[state.bgKey] || BG_PRESETS.sky;
+    }
+
+    function renderIframeSource() {
+      if (state.sourceMode !== 'live') return;
+      if (state.liveUrl) {
+        els.liveIframe.removeAttribute('srcdoc');
+        if (els.liveIframe.getAttribute('src') !== state.liveUrl) {
+          els.liveIframe.setAttribute('src', state.liveUrl);
+        }
+      } else {
+        els.liveIframe.removeAttribute('src');
+        if (els.liveIframe.getAttribute('srcdoc') !== BUILTIN_DEMO_SRCDOC) {
+          els.liveIframe.setAttribute('srcdoc', BUILTIN_DEMO_SRCDOC);
+        }
+      }
+    }
+
+    function syncControlHighlights() {
+      const sync = (sel, attr, val) => {
+        document.querySelectorAll(sel).forEach(b => {
+          b.classList.toggle('active', b.getAttribute(attr) === String(val));
+        });
+      };
+      sync('.vpw-btn', 'data-vpw', state.logicalViewportW);
+      sync('.fit-btn', 'data-fit', state.imageFit);
+      sync('.crop-btn', 'data-crop', state.pngCrop);
+      sync('.model-btn', 'data-model', state.model);
+      sync('.finish-btn', 'data-finish', state.finish);
+      sync('.orient-btn', 'data-orient', state.orientation);
+      sync('.size-btn', 'data-size', state.phoneSize);
+      sync('.shadow-btn', 'data-shadow', state.shadow);
+      sync('.bg-btn', 'data-bg', state.bgKey);
+      sync('.pad-btn', 'data-pad', state.outerPadding);
+      sync('.anim-btn', 'data-anim', state.animation);
+
+      els.inputLiveZoom.value = state.liveZoom;
+      els.toggleFallbackLink.checked = state.showFallbackLink;
+      els.toggleMobileSmart.checked = state.mobileSmart;
+      els.toggleCue.checked = state.showCue;
+      els.inputCueText.value = state.cueText;
+      els.toggleCaseContext.checked = state.showCaseContext;
+    }
+
+    function render() {
+      const isLive = state.sourceMode === 'live';
+      els.tabLive.classList.toggle('active', isLive);
+      els.tabStatic.classList.toggle('active', !isLive);
+      els.panelLive.classList.toggle('hidden', !isLive);
+      els.panelStatic.classList.toggle('hidden', isLive);
+
+      els.sourceBadge.textContent = isLive ? (state.liveUrl ? 'Live URL' : 'Built-in demo') : 'Screenshot';
+      els.demoStatusText.textContent = state.liveUrl ? 'Live URL loaded' : 'Built-in demo is ready';
+
+      els.liveIframe.classList.toggle('hidden', !isLive);
+      els.staticImage.classList.toggle('hidden', isLive);
+      if (!isLive) {
+        els.staticImage.src = state.staticDataUrl;
+        els.staticImage.style.objectFit = state.imageFit;
+      }
+
+      // Desktop vs Mobile 390px view
+      const isMobileView = state.previewViewport === 'mobile';
+      els.viewDesktop.classList.toggle('active', !isMobileView);
+      els.viewMobile.classList.toggle('active', isMobileView);
+
+      els.previewWrapper.className = isMobileView
+        ? 'mobile-case-shell p-4 transition-all duration-300'
+        : 'w-full max-w-3xl transition-all duration-300';
+
+      els.caseStudyTop.classList.toggle('hidden', !state.showCaseContext);
+      els.caseStudyBottom.classList.toggle('hidden', !state.showCaseContext);
+
+      // Canvas backdrop
+      const bg = getActiveBg();
+      els.mockupCanvas.classList.toggle('bg-checkerboard', !!bg.isChecker);
+      els.mockupCanvas.style.background = bg.isChecker ? '' : bg.css;
+
+      // Callout badges visibility & legibility
+      const showCallouts = !isMobileView && state.outerPadding === 'card' && state.orientation === 'portrait';
+      els.calloutLeft.classList.toggle('md:inline-flex', showCallouts);
+      els.calloutRight.classList.toggle('md:inline-flex', showCallouts);
+      const calloutTextColor = bg.darkText === false ? '#FFFFFF' : '#111214';
+      els.calloutLeft.querySelectorAll('span')[1].style.color = calloutTextColor;
+      els.calloutRight.querySelectorAll('span')[1].style.color = calloutTextColor;
+
+      // Phone dimensions
+      const isLandscape = state.orientation === 'landscape';
+      let bezelPad = state.model === 'android' ? 9 : (state.model === 'clay' ? 12 : 11);
+      const sizeMult = state.phoneSize === 'compact' ? 0.84 : (state.phoneSize === 'large' ? 1.12 : 1.0);
+      let phoneW = Math.round((isLandscape ? 612 : 316) * sizeMult);
+      let phoneH = Math.round((isLandscape ? 298 : 656) * sizeMult);
+
+      if (isMobileView) {
+        if (state.mobileSmart) {
+          els.mockupCanvas.style.padding = '16px 8px';
+          els.mockupCanvas.style.borderRadius = '16px';
+          phoneW = isLandscape ? 336 : 316;
+          phoneH = isLandscape ? 172 : 656;
+          els.viewportStatus.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Mobile-safe width';
+        } else {
+          els.mockupCanvas.style.padding = '36px 28px';
+          els.mockupCanvas.style.borderRadius = '16px';
+          phoneW = isLandscape ? 250 : 196;
+          phoneH = isLandscape ? 128 : 408;
+          bezelPad = 7;
+          els.viewportStatus.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-500"></span> Shrunk on mobile';
+        }
+      } else {
+        const isTight = state.outerPadding === 'tight';
+        els.mockupCanvas.style.padding = isTight ? '14px 12px' : '36px 24px';
+        els.mockupCanvas.style.borderRadius = isTight ? '14px' : '22px';
+        els.viewportStatus.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Responsive ready';
+      }
+
+      els.phoneShell.style.width = phoneW + 'px';
+      els.phoneShell.style.height = phoneH + 'px';
+
+      let outerRadius = state.model === 'android' ? 34 : (state.model === 'clay' ? 44 : 46);
+      let innerRadius = state.model === 'android' ? 26 : (state.model === 'clay' ? 34 : 36);
+      if (isMobileView && !state.mobileSmart) {
+        outerRadius = Math.round(outerRadius * 0.7);
+        innerRadius = Math.round(innerRadius * 0.7);
+      }
+
+      els.phoneShell.style.borderRadius = outerRadius + 'px';
+      els.phoneShell.style.padding = bezelPad + 'px';
+      els.phoneScreenWrap.style.borderRadius = innerRadius + 'px';
+
+      els.phoneShell.classList.remove('finish-black', 'finish-silver', 'finish-clay', 'shadow-none-mf', 'shadow-soft-mf', 'shadow-elevated-mf');
+      els.phoneShell.classList.add('finish-' + state.finish, 'shadow-' + state.shadow + '-mf');
+
+      // Scale live iframe from true logical mobile viewport
+      const innerScreenW = Math.max(120, phoneW - bezelPad * 2 - 4);
+      const innerScreenH = Math.max(120, phoneH - bezelPad * 2 - 4);
+      const baseLogicalW = isLandscape ? Math.round(state.logicalViewportW * (844 / 390)) : state.logicalViewportW;
+      const effectiveLogicalW = Math.round(baseLogicalW / (state.liveZoom / 100));
+      const iframeScale = innerScreenW / effectiveLogicalW;
+      const effectiveLogicalH = Math.ceil(innerScreenH / iframeScale);
+
+      els.liveIframe.style.width = effectiveLogicalW + 'px';
+      els.liveIframe.style.height = effectiveLogicalH + 'px';
+      els.liveIframe.style.transform = `scale(${iframeScale.toFixed(4)})`;
+
+      els.viewportScaleReadout.textContent = `${state.logicalViewportW}px · ${Math.round(iframeScale * 100)}%`;
+      els.zoomPctLabel.textContent = `${state.liveZoom}%`;
+
+      // Hardware notch / punch-hole
+      if (state.model === 'clay' || isLandscape) {
+        els.hardwareIsland.classList.add('hidden');
+      } else if (state.model === 'iphone') {
+        els.hardwareIsland.classList.remove('hidden');
+        els.hardwareIsland.style.width = (isMobileView && !state.mobileSmart) ? '60px' : '88px';
+        els.hardwareIsland.style.height = (isMobileView && !state.mobileSmart) ? '16px' : '22px';
+        els.hardwareIsland.style.top = (bezelPad + 8) + 'px';
+      } else if (state.model === 'android') {
+        els.hardwareIsland.classList.remove('hidden');
+        els.hardwareIsland.style.width = '12px';
+        els.hardwareIsland.style.height = '12px';
+        els.hardwareIsland.style.top = (bezelPad + 10) + 'px';
+      }
+
+      els.homeIndicator.classList.toggle('hidden', state.model === 'clay');
+
+      // Motion
+      els.phoneAnimWrap.classList.remove('anim-float', 'anim-hover-lift', 'anim-fade-rise');
+      if (state.animation === 'float') els.phoneAnimWrap.classList.add('anim-float');
+      if (state.animation === 'hover') els.phoneAnimWrap.classList.add('anim-hover-lift');
+      if (state.animation === 'fade') els.phoneAnimWrap.classList.add('anim-fade-rise');
+
+      // Cue
+      const showCueNow = state.showCue && !state.cueDismissed && isLive;
+      els.interactiveCue.classList.toggle('hidden', !showCueNow);
+      els.cueLabelText.textContent = state.cueText.trim() || 'Try it live';
+      els.cueTextWrap.classList.toggle('opacity-40', !state.showCue);
+
+      // Fallback link
+      const showFallback = isLive && state.showFallbackLink;
+      els.fallbackBar.classList.toggle('hidden', !showFallback);
+      els.fallbackLink.href = state.liveUrl || '#';
+      els.fallbackLink.classList.toggle('opacity-50', !state.liveUrl);
+      els.fallbackLink.classList.toggle('pointer-events-none', !state.liveUrl);
+    }
+
+    function generateEmbedSnippet() {
+      const uid = 'mf-' + Math.random().toString(36).slice(2, 7);
+      const isLive = state.sourceMode === 'live';
+      const isLandscape = state.orientation === 'landscape';
+      const bg = getActiveBg();
+      const bgCss = bg.isChecker ? 'transparent' : bg.css;
+
+      const finishStyles = {
+        black: 'background:linear-gradient(145deg,#27292E,#111214);border:1.75px solid #393C44;',
+        silver: 'background:linear-gradient(145deg,#ECEFF4,#CFD5DF);border:1.75px solid #111214;',
+        clay: 'background:linear-gradient(145deg,#F8F7F4,#E7E5DE);border:1.75px solid #111214;'
+      }[state.finish];
+
+      const shadowStyles = {
+        none: 'box-shadow:none;',
+        soft: 'box-shadow:0 20px 44px -14px rgba(17,18,20,.26),0 4px 12px -4px rgba(17,18,20,.1);',
+        elevated: 'box-shadow:0 36px 72px -18px rgba(17,18,20,.38),0 12px 24px -8px rgba(17,18,20,.16);'
+      }[state.shadow];
+
+      const outerRad = state.model === 'android' ? '34px' : '46px';
+      const innerRad = state.model === 'android' ? '26px' : '36px';
+      const bezelPad = state.model === 'android' ? '9px' : '11px';
+
+      const animCss = state.animation === 'float'
+        ? `@keyframes ${uid}-float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}} .${uid}-phone{animation:${uid}-float 4.6s ease-in-out infinite;}`
+        : state.animation === 'hover'
+          ? `.${uid}-phone{transition:transform .35s cubic-bezier(.22,1,.36,1);} .${uid}-phone:hover{transform:translateY(-8px) scale(1.012);}`
+          : state.animation === 'fade'
+            ? `@keyframes ${uid}-rise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}} .${uid}-phone{animation:${uid}-rise .75s cubic-bezier(.22,1,.36,1) forwards;}`
+            : '';
+
+      const isTight = state.outerPadding === 'tight' || bg.isChecker;
+      const stagePad = isTight ? '8px 0' : '36px 20px';
+      const stageRadius = isTight ? '0' : '22px';
+      const stageBorder = isTight ? 'none' : '2px solid #111214';
+
+      const mobileCollapseCss = state.mobileSmart
+        ? `@media (max-width:600px){.${uid}-stage{padding:${isTight ? '4px 0' : '14px 8px'};border-radius:${isTight ? '0' : '14px'};}.${uid}-phone{max-width:100%;}}`
+        : '';
+
+      const islandHtml = (state.model === 'clay' || isLandscape)
+        ? ''
+        : state.model === 'iphone'
+          ? `<div style="position:absolute;top:19px;left:50%;transform:translateX(-50%);width:88px;height:22px;background:#000;border-radius:999px;z-index:2;pointer-events:none;"></div>`
+          : `<div style="position:absolute;top:18px;left:50%;transform:translateX(-50%);width:12px;height:12px;background:#000;border-radius:999px;z-index:2;pointer-events:none;"></div>`;
+
+      const cueHtml = (isLive && state.showCue)
+        ? `<div class="${uid}-cue" style="margin-bottom:14px;display:inline-flex;align-items:center;gap:8px;padding:6px 14px;border-radius:999px;background:#111214;color:#fff;font:600 12px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;"><span style="width:7px;height:7px;border-radius:999px;background:#34D399;"></span>${(state.cueText.trim() || 'Try it live').replace(/</g, '&lt;')}</div>`
+        : '';
+
+      const targetUrl = state.liveUrl || 'https://YOUR-PROTOTYPE-URL.com';
+      const embedSizeMult = state.phoneSize === 'compact' ? 0.84 : (state.phoneSize === 'large' ? 1.12 : 1.0);
+      const embedPhoneW = Math.round((isLandscape ? 612 : 316) * embedSizeMult);
+      const embedPhoneH = Math.round((isLandscape ? 298 : 656) * embedSizeMult);
+      const embedBezelNum = state.model === 'android' ? 9 : 11;
+      const embedInnerW = embedPhoneW - embedBezelNum * 2 - 4;
+      const embedInnerH = embedPhoneH - embedBezelNum * 2 - 4;
+      const embedLogicalW = Math.round((isLandscape ? Math.round(state.logicalViewportW * (844 / 390)) : state.logicalViewportW) / (state.liveZoom / 100));
+      const embedScale = embedInnerW / embedLogicalW;
+      const embedLogicalH = Math.ceil(embedInnerH / embedScale);
+
+      const screenInner = isLive
+        ? `<iframe src="${targetUrl}" title="Interactive Product Mockup" allow="clipboard-read; clipboard-write" style="position:absolute;top:0;left:0;width:${embedLogicalW}px;height:${embedLogicalH}px;transform:scale(${embedScale.toFixed(4)});transform-origin:top left;border:0;display:block;background:#FFFFFF;"></iframe>`
+        : `<img src="${state.staticDataUrl}" alt="App Screen Mockup" style="width:100%;height:100%;object-fit:${state.imageFit};display:block;">`;
+
+      const fallbackHtml = (isLive && state.showFallbackLink)
+        ? `<a href="${targetUrl}" target="_blank" rel="noopener noreferrer" style="margin-top:14px;display:inline-block;padding:6px 14px;border-radius:999px;background:#FFFFFF;border:1.5px solid #111214;color:#111214;text-decoration:none;font:600 11px/1.2 -apple-system,BlinkMacSystemFont,"SF Pro Text",system-ui,sans-serif;">Open live prototype ↗</a>`
+        : '';
+
+      return `<!-- MockFrame Responsive Case Study Embed -->
+<style>
+  .${uid}-stage{width:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:${stagePad};border-radius:${stageRadius};border:${stageBorder};background:${bgCss};overflow:hidden;}
+  .${uid}-phone{position:relative;box-sizing:border-box;display:flex;flex-direction:column;width:${embedPhoneW}px;height:${embedPhoneH}px;max-width:100%;padding:${bezelPad};border-radius:${outerRad};overflow:hidden;${finishStyles}${shadowStyles}}
+  .${uid}-screen{position:relative;width:100%;height:${embedInnerH}px;overflow:hidden;contain:layout size paint;border-radius:${innerRad};background:#F8FAFC;}
+  ${animCss}
+  ${mobileCollapseCss}
+  @media (prefers-reduced-motion:reduce){.${uid}-phone{animation:none !important;transition:none !important;transform:none !important;}}
+</style>
+<div class="${uid}-stage">
+  ${cueHtml}
+  <div class="${uid}-phone">
+    ${islandHtml}
+    <div class="${uid}-screen">
+      ${screenInner}
+    </div>
+  </div>
+  ${fallbackHtml}
+</div>`;
+    }
+
+    function downloadMockupPng() {
+      if (state.sourceMode === 'live' && state.liveUrl) {
+        showToast('External live URLs use Copy embed. Switch to Screenshot for PNG export.');
+        return;
+      }
+
+      const scale = 2;
+      const isLandscape = state.orientation === 'landscape';
+      const phoneW = isLandscape ? 612 : 316;
+      const phoneH = isLandscape ? 298 : 656;
+      const padX = state.pngCrop === 'tight' ? 28 : 110;
+      const padY = state.pngCrop === 'tight' ? 28 : 70;
+      const canvasW = phoneW + padX * 2;
+      const canvasH = phoneH + padY * 2;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = canvasW * scale;
+      canvas.height = canvasH * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(scale, scale);
+
+      const drawRoundRect = (x, y, w, h, r) => {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+      };
+
+      const bg = getActiveBg();
+      if (!bg.isChecker) {
+        ctx.fillStyle = bg.canvasFill || '#8BBBF2';
+        ctx.fillRect(0, 0, canvasW, canvasH);
+      }
+
+      const px = padX;
+      const py = padY;
+      const outerR = state.model === 'android' ? 34 : 46;
+      const innerR = state.model === 'android' ? 26 : 36;
+      const bezel = state.model === 'android' ? 9 : 11;
+
+      ctx.save();
+      if (state.shadow === 'soft') {
+        ctx.shadowColor = 'rgba(17, 18, 20, 0.26)';
+        ctx.shadowBlur = 36;
+        ctx.shadowOffsetY = 18;
+      } else if (state.shadow === 'elevated') {
+        ctx.shadowColor = 'rgba(17, 18, 20, 0.38)';
+        ctx.shadowBlur = 60;
+        ctx.shadowOffsetY = 28;
+      }
+
+      const shellGrad = ctx.createLinearGradient(px, py, px + phoneW, py + phoneH);
+      if (state.finish === 'black') {
+        shellGrad.addColorStop(0, '#27292E');
+        shellGrad.addColorStop(1, '#111214');
+      } else if (state.finish === 'silver') {
+        shellGrad.addColorStop(0, '#ECEFF4');
+        shellGrad.addColorStop(1, '#CFD5DF');
+      } else {
+        shellGrad.addColorStop(0, '#F8F7F4');
+        shellGrad.addColorStop(1, '#E7E5DE');
+      }
+      drawRoundRect(px, py, phoneW, phoneH, outerR);
+      ctx.fillStyle = shellGrad;
+      ctx.fill();
+      ctx.restore();
+
+      const sx = px + bezel;
+      const sy = py + bezel;
+      const sw = phoneW - bezel * 2;
+      const sh = phoneH - bezel * 2;
+
+      const img = new Image();
+      img.onload = () => {
+        ctx.save();
+        drawRoundRect(sx, sy, sw, sh, innerR);
+        ctx.clip();
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillRect(sx, sy, sw, sh);
+
+        const imgRatio = img.width / img.height;
+        const boxRatio = sw / sh;
+        let dw = sw, dh = sh, dx = sx, dy = sy;
+        if (state.imageFit === 'cover') {
+          if (imgRatio > boxRatio) {
+            dh = sh; dw = sh * imgRatio; dx = sx - (dw - sw) / 2;
+          } else {
+            dw = sw; dh = sw / imgRatio; dy = sy - (dh - sh) / 2;
+          }
+        } else {
+          if (imgRatio > boxRatio) {
+            dw = sw; dh = sw / imgRatio; dy = sy + (sh - dh) / 2;
+          } else {
+            dh = sh; dw = sh * imgRatio; dx = sx + (sw - dw) / 2;
+          }
+        }
+        ctx.drawImage(img, dx, dy, dw, dh);
+        ctx.restore();
+
+        if (state.model !== 'clay' && !isLandscape) {
+          ctx.fillStyle = '#000000';
+          if (state.model === 'iphone') {
+            drawRoundRect(px + (phoneW - 88) / 2, py + bezel + 8, 88, 22, 11);
+            ctx.fill();
+          } else if (state.model === 'android') {
+            ctx.beginPath();
+            ctx.arc(px + phoneW / 2, py + bezel + 16, 6, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        const link = document.createElement('a');
+        link.download = `mockframe-${state.model}-${state.pngCrop}.png`;
+        link.href = canvas.toDataURL('image/png');
+        link.click();
+        showToast('Downloaded 2x PNG mockup');
+      };
+      img.src = state.staticDataUrl;
+    }
+
+    // Collapsible Accordions
+    document.querySelectorAll('.acc-header').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.closest('.acc-section').classList.toggle('collapsed');
+      });
+    });
+
+    // Mode tabs
+    els.tabLive.addEventListener('click', () => {
+      state.sourceMode = 'live';
+      renderIframeSource();
+      render();
+    });
+
+    els.tabStatic.addEventListener('click', () => {
+      state.sourceMode = 'static';
+      render();
+    });
+
+    function applyLiveUrl() {
+      const url = normalizeUrl(els.inputLiveUrl.value);
+      state.liveUrl = url;
+      els.inputLiveUrl.value = url;
+      state.cueDismissed = false;
+      renderIframeSource();
+      render();
+      showToast(url ? 'Loaded live prototype URL' : 'Switched to built-in demo');
+    }
+
+    els.btnLoadUrl.addEventListener('click', applyLiveUrl);
+    els.inputLiveUrl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') applyLiveUrl();
+    });
+
+    els.btnUseDemo.addEventListener('click', () => {
+      state.liveUrl = '';
+      els.inputLiveUrl.value = '';
+      state.cueDismissed = false;
+      renderIframeSource();
+      render();
+      showToast('Loaded built-in demo');
+    });
+
+    els.btnClearUrl.addEventListener('click', () => {
+      state.liveUrl = '';
+      els.inputLiveUrl.value = '';
+      renderIframeSource();
+      render();
+    });
+
+    els.btnResetAll.addEventListener('click', () => {
+      Object.assign(state, DEFAULT_STATE);
+      els.inputLiveUrl.value = '';
+      syncControlHighlights();
+      renderIframeSource();
+      render();
+      showToast('Studio settings reset');
+    });
+
+    els.toggleFallbackLink.addEventListener('change', (e) => {
+      state.showFallbackLink = e.target.checked;
+      render();
+    });
+
+    // File Upload & Drag-and-Drop
+    function handleImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        showToast('Please select a PNG, JPG, or WebP image');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        state.staticDataUrl = ev.target.result;
+        state.hasCustomUpload = true;
+        state.sourceMode = 'static';
+        render();
+        showToast('Screenshot loaded into frame');
+      };
+      reader.readAsDataURL(file);
+    }
+
+    els.inputFile.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) handleImageFile(e.target.files[0]);
+    });
+    els.dropZone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      els.dropZone.classList.add('bg-[#DCEBFB]');
+    });
+    els.dropZone.addEventListener('dragleave', () => {
+      els.dropZone.classList.remove('bg-[#DCEBFB]');
+    });
+    els.dropZone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      els.dropZone.classList.remove('bg-[#DCEBFB]');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) handleImageFile(e.dataTransfer.files[0]);
+    });
+
+    function bindGroup(selector, attr, stateKey) {
+      document.querySelectorAll(selector).forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll(selector).forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state[stateKey] = btn.getAttribute(attr);
+          render();
+        });
+      });
+    }
+
+    document.querySelectorAll('.vpw-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.vpw-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.logicalViewportW = parseInt(btn.getAttribute('data-vpw'), 10);
+        render();
+      });
+    });
+
+    els.inputLiveZoom.addEventListener('input', (e) => {
+      state.liveZoom = parseInt(e.target.value, 10);
+      render();
+    });
+
+    bindGroup('.fit-btn', 'data-fit', 'imageFit');
+    bindGroup('.crop-btn', 'data-crop', 'pngCrop');
+    bindGroup('.model-btn', 'data-model', 'model');
+    bindGroup('.finish-btn', 'data-finish', 'finish');
+    bindGroup('.orient-btn', 'data-orient', 'orientation');
+    bindGroup('.size-btn', 'data-size', 'phoneSize');
+    bindGroup('.shadow-btn', 'data-shadow', 'shadow');
+    bindGroup('.pad-btn', 'data-pad', 'outerPadding');
+    bindGroup('.anim-btn', 'data-anim', 'animation');
+
+    document.querySelectorAll('.bg-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.bg-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        state.bgKey = btn.getAttribute('data-bg');
+        render();
+      });
+    });
+
+    els.inputCustomBg.addEventListener('input', (e) => {
+      document.querySelectorAll('.bg-btn').forEach(b => b.classList.remove('active'));
+      state.bgKey = 'custom';
+      state.customBg = e.target.value;
+      render();
+    });
+
+    els.toggleMobileSmart.addEventListener('change', (e) => {
+      state.mobileSmart = e.target.checked;
+      render();
+    });
+
+    els.btnReplayAnim.addEventListener('click', () => {
+      const prev = state.animation;
+      els.phoneAnimWrap.classList.remove('anim-float', 'anim-hover-lift', 'anim-fade-rise');
+      void els.phoneAnimWrap.offsetWidth;
+      if (prev === 'none') {
+        state.animation = 'fade';
+        syncControlHighlights();
+      }
+      render();
+    });
+
+    els.toggleCue.addEventListener('change', (e) => {
+      state.showCue = e.target.checked;
+      state.cueDismissed = false;
+      render();
+    });
+
+    els.inputCueText.addEventListener('input', (e) => {
+      state.cueText = e.target.value;
+      render();
+    });
+
+    els.btnResetCue.addEventListener('click', () => {
+      state.cueDismissed = false;
+      state.showCue = true;
+      els.toggleCue.checked = true;
+      render();
+    });
+
+    els.phoneShell.addEventListener('pointerdown', () => {
+      if (state.showCue && !state.cueDismissed) {
+        state.cueDismissed = true;
+        render();
+      }
+    });
+
+    els.viewDesktop.addEventListener('click', () => {
+      state.previewViewport = 'desktop';
+      render();
+    });
+    els.viewMobile.addEventListener('click', () => {
+      state.previewViewport = 'mobile';
+      render();
+    });
+
+    els.toggleCaseContext.addEventListener('change', (e) => {
+      state.showCaseContext = e.target.checked;
+      render();
+    });
+
+    els.btnOpenEmbed.addEventListener('click', () => {
+      els.embedCodeOutput.value = generateEmbedSnippet();
+      els.embedStaticWarning.classList.toggle('hidden', !(state.sourceMode === 'static' && state.hasCustomUpload));
+      els.embedModal.classList.remove('hidden');
+      els.copyBtnLabel.textContent = 'Copy embed code';
+    });
+
+    els.btnCloseModal.addEventListener('click', () => {
+      els.embedModal.classList.add('hidden');
+    });
+
+    els.embedModal.addEventListener('click', (e) => {
+      if (e.target === els.embedModal) els.embedModal.classList.add('hidden');
+    });
+
+    els.btnCopyEmbed.addEventListener('click', () => {
+      const text = els.embedCodeOutput.value;
+      const done = () => {
+        els.copyBtnLabel.textContent = 'Copied!';
+        showToast('Responsive embed code copied');
+        setTimeout(() => { els.copyBtnLabel.textContent = 'Copy embed code'; }, 2000);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done).catch(() => {
+          els.embedCodeOutput.select();
+          document.execCommand('copy');
+          done();
+        });
+      } else {
+        els.embedCodeOutput.select();
+        document.execCommand('copy');
+        done();
+      }
+    });
+
+    els.btnDownloadPng.addEventListener('click', downloadMockupPng);
+
+    lucide.createIcons();
+    syncControlHighlights();
+    renderIframeSource();
+    render();
+  </script>
+</body>
+</html>
